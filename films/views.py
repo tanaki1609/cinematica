@@ -1,8 +1,9 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .models import Film
-from .serializers import FilmSerializer, FilmDetailSerializer
+from .serializers import FilmSerializer, FilmDetailSerializer, FilmValidateSerializer
 from rest_framework import status
+from django.db import transaction
 
 
 @api_view(http_method_names=['GET', 'PUT', 'DELETE'])
@@ -18,6 +19,9 @@ def film_detail_api_view(request, id):
         film.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
     else:
+        serializer = FilmValidateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
         film.title = request.data.get('title')
         film.description = request.data.get('description')
         film.rating = request.data.get('rating')
@@ -44,25 +48,32 @@ def film_list_api_view(request):
             data=list_  # str, int, list, dict, list(dict)
         )
     elif request.method == 'POST':
+        # step 0: Validation (Existing, Typing, Extra)
+        serializer = FilmValidateSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(status=status.HTTP_400_BAD_REQUEST,
+                            data=serializer.errors)
+
         # step 1: Receive data
-        title = request.data.get('title')
-        description = request.data.get('description')
-        release_year = request.data.get('release_year')
-        rating = request.data.get('rating')
-        is_hit = request.data.get('is_hit')
-        director_id = request.data.get('director_id')
-        genres = request.data.get('genres')
+        title = serializer.validated_data.get('title')
+        description = serializer.validated_data.get('description')
+        release_year = serializer.validated_data.get('release_year')
+        rating = serializer.validated_data.get('rating')
+        is_hit = serializer.validated_data.get('is_hit')  # "n"
+        director_id = serializer.validated_data.get('director_id')
+        genres = serializer.validated_data.get('genres')
 
         # step 2: Create film
-        film = Film.objects.create(
-            title=title,
-            description=description,
-            release_year=release_year,
-            rating=rating,
-            is_hit=is_hit,
-            director_id=director_id,
-        )
-        film.genres.set(genres)
+        with transaction.atomic():
+            film = Film.objects.create(
+                title=title,
+                description=description,
+                release_year=release_year,
+                rating=rating,
+                is_hit=is_hit,
+                director_id=director_id,
+            )
+            film.genres.set(genres)
 
         # step 3: Return response
         return Response(status=status.HTTP_201_CREATED,
