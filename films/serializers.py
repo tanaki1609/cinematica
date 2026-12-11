@@ -15,6 +15,12 @@ class DirectorSerializer(serializers.ModelSerializer):
         fields = 'id first_name last_name'.split()
 
 
+class DirectorValidateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Director
+        fields = 'id first_name last_name birthday'.split()
+
+
 class FilmDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Film

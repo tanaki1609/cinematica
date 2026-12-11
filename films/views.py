@@ -1,9 +1,60 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from .models import Film
-from .serializers import FilmSerializer, FilmDetailSerializer, FilmValidateSerializer
+from .models import Film, Genre, Director
+from .serializers import (
+    FilmSerializer,
+    FilmDetailSerializer,
+    FilmValidateSerializer,
+    GenreSerializer,
+    DirectorSerializer,
+    DirectorValidateSerializer
+)
 from rest_framework import status
 from django.db import transaction
+from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.viewsets import ModelViewSet
+
+
+class TotalPagination(PageNumberPagination):
+    def get_paginated_response(self, data):
+        return Response({
+            'total': self.page.paginator.count,
+            'next': self.get_next_link(),
+            'previous': self.get_previous_link(),
+            'results': data,
+        })
+
+
+class GenreListAPIView(ListCreateAPIView):
+    queryset = Genre.objects.all()  # list of data from DB
+    serializer_class = GenreSerializer  # serializer inherited by ModelSerializer
+    pagination_class = TotalPagination
+
+
+class GenreDetailAPIView(RetrieveUpdateDestroyAPIView):
+    queryset = Genre.objects.all()
+    serializer_class = GenreSerializer
+    lookup_field = 'id'
+
+
+class DirectorViewSet(ModelViewSet):
+    queryset = Director.objects.all()
+    serializer_class = DirectorSerializer
+    pagination_class = TotalPagination
+    lookup_field = 'id'
+
+    # def create(self, request, *args, **kwargs):
+    #     serializer = DirectorValidateSerializer(data=request.data)
+    #     serializer.is_valid(raise_exception=True)
+    #     self.perform_create(serializer)
+    #     headers = self.get_success_headers(serializer.data)
+    #     return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+
+    def get_serializer_class(self):
+        if self.request.method in ['POST', 'PUT']:
+            return DirectorValidateSerializer
+        return self.serializer_class
 
 
 @api_view(http_method_names=['GET', 'PUT', 'DELETE'])
