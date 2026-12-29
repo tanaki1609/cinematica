@@ -5,25 +5,65 @@ from .models import Film
 from .serializers import FilmSerializer, FilmDetailSerializer
 
 
-@api_view(['GET'])
+@api_view(['GET', 'PUT', 'DELETE'])
 def film_detail_api_view(request, id):
     try:
         film = Film.objects.get(id=id)
     except Film.DoesNotExist:
         return Response(data='film not found',
                         status=status.HTTP_404_NOT_FOUND)
-    data = FilmDetailSerializer(film, many=False).data
-    return Response(data=data)
+    if request.method == 'GET':
+        data = FilmDetailSerializer(film, many=False).data
+        return Response(data=data)
+    elif request.method == 'DELETE':
+        film.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    elif request.method == 'PUT':
+        film.title = request.data.get('title')
+        film.description = request.data.get('description')
+        film.rating = request.data.get('rating')
+        film.release_year = request.data.get('release_year')
+        film.is_hit = request.data.get('is_hit')
+        film.director_id = request.data.get('director_id')
+        film.genres.set(request.data.get('genres'))
+        film.save()
+        return Response(data=FilmDetailSerializer(film).data,
+                        status=status.HTTP_202_ACCEPTED)
 
 
-@api_view(['GET'])
-def film_list_api_view(request):
-    # step 1: collect films (QuerySet)
-    films = Film.objects.select_related('director').prefetch_related('genres', 'reviews').all()
+@api_view(['GET', 'POST'])
+def film_list_create_api_view(request):
+    if request.method == 'GET':
+        # step 1: collect films (QuerySet)
+        films = Film.objects.select_related('director').prefetch_related('genres', 'reviews').all()
 
-    # step 2: reformat QuerySet to list of dictionaries (Serializer)
-    data = FilmSerializer(films, many=True).data
+        # step 2: reformat QuerySet to list of dictionaries (Serializer)
+        data = FilmSerializer(films, many=True).data
 
-    # step 3: return response
-    return Response(data=data,  # str, int, dict, list
-                    status=status.HTTP_200_OK)
+        # step 3: return response
+        return Response(data=data,  # str, int, dict, list
+                        status=status.HTTP_200_OK)
+    elif request.method == 'POST':
+        # step 1: Receive data (RequestBody)
+        title = request.data.get('title')
+        description = request.data.get('description')
+        rating = request.data.get('rating')
+        release_year = request.data.get('release_year')
+        is_hit = request.data.get('is_hit')
+        director_id = request.data.get('director_id')
+        genres = request.data.get('genres')
+
+        # step 2: Create film (create, save, bulk_create, raw_sql)
+        film = Film.objects.create(
+            title=title,
+            description=description,
+            rating=rating,
+            release_year=release_year,
+            is_hit=is_hit,
+            director_id=director_id,
+        )
+        film.genres.set(genres)
+
+        # step 3: Return response (film, status)
+        return Response(data=FilmDetailSerializer(film).data,
+                        status=status.HTTP_201_CREATED)
